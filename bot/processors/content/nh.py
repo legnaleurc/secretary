@@ -46,7 +46,8 @@ async def _fetch_author(url: str, /) -> str:
         _L.error("author span not found url=%s", url)
         return ""
 
-    pattern = r"\[([^\]]+)\]"
+    # skip optional event prefix, e.g. "(C99) [author] title"
+    pattern = r"(?:\([^)]*\)\s*)*\[([^\]]+)\]"
     author: str = span.text.strip()
     match = re.match(pattern, author)
     if not match:

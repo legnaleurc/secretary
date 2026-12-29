@@ -48,7 +48,8 @@ async def _find_author(*, url: str, parsed_url: SplitResult) -> str:
     if not span:
         return ""
 
-    pattern = r"\[([^\]]+)\]"
+    # skip optional event prefix, e.g. "(C99) [author] title"
+    pattern = r"(?:\([^)]*\)\s*)*\[([^\]]+)\]"
     author: str = span.text.strip()
     match = re.match(pattern, author)
     if not match:
