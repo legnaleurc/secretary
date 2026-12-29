@@ -1,18 +1,18 @@
 import re
 from collections.abc import Iterable
+from logging import getLogger
 from pathlib import PurePath
 from urllib.parse import SplitResult, parse_qs
 
+from bs4 import BeautifulSoup
+
 from bot.context import Context
+from bot.lib.answer import make_av_answer, make_book_answer
 from bot.lib.fetch.aio import get_html, get_json
-from bot.lib.keyboard import (
-    make_av_keyboard,
-    make_book_keyboard,
-    make_link_preview,
-)
 from bot.types.answer import Answer
 
 
+_L = getLogger(__name__)
 _VIDEO_CATEGORIES: set[tuple[str, str]] = {
     ("digital", "videoa"),
     ("digital", "videoc"),
@@ -29,54 +29,25 @@ _BOOK_CATEGORIES: set[tuple[str, str]] = {
 async def solve(
     *, url: str, parsed_url: SplitResult, context: Context
 ) -> Answer | None:
-    rv = _find_av_id(url=url, parsed_url=parsed_url)
-    if rv:
-        return Answer(
-            text=rv,
-            keyboard=make_av_keyboard(rv, dvd_origin=context.dvd_origin),
-            link_preview=make_link_preview(url),
-        )
-
-    rv = _find_av_id_in_video(url=url, parsed_url=parsed_url)
-    if rv:
-        return Answer(
-            text=rv,
-            keyboard=make_av_keyboard(rv, dvd_origin=context.dvd_origin),
-            link_preview=make_link_preview(url),
-        )
-
-    rv = _find_av_id_in_tv(url=url, parsed_url=parsed_url)
-    if rv:
-        return Answer(
-            text=rv,
-            keyboard=make_av_keyboard(rv, dvd_origin=context.dvd_origin),
-            link_preview=make_link_preview(url),
-        )
+    av_id = (
+        _find_av_id(url=url, parsed_url=parsed_url)
+        or _find_av_id_in_video(url=url, parsed_url=parsed_url)
+        or _find_av_id_in_tv(url=url, parsed_url=parsed_url)
+    )
+    if av_id:
+        return make_av_answer(av_id, url=url, dvd_origin=context.dvd_origin)
 
     author, is_ai = await _find_doujin_author(url=url, parsed_url=parsed_url)
     if author:
-        return Answer(
-            text=author,
-            should_delete=is_ai,
-            keyboard=make_book_keyboard(author, dvd_origin=context.dvd_origin),
-            link_preview=make_link_preview(url),
+        return make_book_answer(
+            author, url=url, dvd_origin=context.dvd_origin, should_delete=is_ai
         )
 
-    author = await _find_book_author_from_www(url=url, parsed_url=parsed_url)
+    author = await _find_book_author_from_www(
+        url=url, parsed_url=parsed_url
+    ) or await _find_book_author_from_book(url=url, parsed_url=parsed_url)
     if author:
-        return Answer(
-            text=author,
-            keyboard=make_book_keyboard(author, dvd_origin=context.dvd_origin),
-            link_preview=make_link_preview(url),
-        )
-
-    rv = await _find_book_author_from_book(url=url, parsed_url=parsed_url)
-    if rv:
-        return Answer(
-            text=rv,
-            keyboard=make_book_keyboard(rv, dvd_origin=context.dvd_origin),
-            link_preview=make_link_preview(url),
-        )
+        return make_book_answer(author, url=url, dvd_origin=context.dvd_origin)
 
     return None
 
@@ -120,14 +91,8 @@ async def _find_doujin_author(*, url: str, parsed_url: SplitResult) -> tuple[str
     if category not in _DOUJIN_CATEGORIES:
         return "", False
 
-    try:
-        html = await get_html(
-            url,
-            cookies={
-                "age_check_done": "1",
-            },
-        )
-    except Exception:
+    html = await _get_dmm_html(url)
+    if html is None:
         return "", False
 
     anchor = html.select_one(".circleName__txt")
@@ -153,14 +118,8 @@ async def _find_book_author_from_www(*, url: str, parsed_url: SplitResult) -> st
     if category not in _BOOK_CATEGORIES:
         return ""
 
-    try:
-        html = await get_html(
-            url,
-            cookies={
-                "age_check_done": "1",
-            },
-        )
-    except Exception:
+    html = await _get_dmm_html(url)
+    if html is None:
         return ""
 
     selector = "table.mg-b20 > tr:nth-child(2) > td:nth-child(2) > a:nth-child(1)"
@@ -191,12 +150,21 @@ async def _find_book_author_from_book(*, url: str, parsed_url: SplitResult) -> s
             },
         )
     except Exception:
+        _L.exception("failed to fetch dmm book id=%s", book_id)
         return ""
 
     name_list: list[str] = [_["name"] for _ in data["author"]]
     name_list = [_ for _ in name_list if not _.endswith("編集部")]
     name = " ".join(name_list)
     return name
+
+
+async def _get_dmm_html(url: str) -> BeautifulSoup | None:
+    try:
+        return await get_html(url, cookies={"age_check_done": "1"})
+    except Exception:
+        _L.exception("failed to fetch dmm url=%s", url)
+        return None
 
 
 def _find_id_from_path(args: Iterable[str]) -> str:

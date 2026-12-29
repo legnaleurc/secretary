@@ -2,7 +2,7 @@ from pathlib import PurePath
 from urllib.parse import SplitResult
 
 from bot.context import Context
-from bot.lib.keyboard import make_av_keyboard, make_link_preview
+from bot.lib.answer import make_av_answer
 from bot.types.answer import Answer
 
 
@@ -20,8 +20,4 @@ async def solve(
 
     av_id = path.parts[3]
 
-    return Answer(
-        text=av_id,
-        keyboard=make_av_keyboard(av_id, dvd_origin=context.dvd_origin),
-        link_preview=make_link_preview(url),
-    )
+    return make_av_answer(av_id, url=url, dvd_origin=context.dvd_origin)

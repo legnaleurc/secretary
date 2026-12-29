@@ -1,18 +1,20 @@
 from collections.abc import Callable
+from logging import getLogger
 from pathlib import PurePath
 from urllib.parse import SplitResult
 
 from bs4 import BeautifulSoup
 
 from bot.context import Context
+from bot.lib.answer import make_book_answer
 from bot.lib.fetch.aio import get_html
-from bot.lib.keyboard import make_book_keyboard, make_link_preview
 from bot.types.answer import Answer
 
 
 type _Parser = Callable[[BeautifulSoup], str]
 
 
+_L = getLogger(__name__)
 _BOOK_CATEGORIES: set[tuple[str, str]] = {
     ("books", "work"),
 }
@@ -30,11 +32,7 @@ async def solve(
     if not rv:
         return None
 
-    return Answer(
-        text=rv,
-        keyboard=make_book_keyboard(rv, dvd_origin=context.dvd_origin),
-        link_preview=make_link_preview(url),
-    )
+    return make_book_answer(rv, url=url, dvd_origin=context.dvd_origin)
 
 
 async def _find_author(*, url: str, parsed_url: SplitResult) -> str:
@@ -48,6 +46,7 @@ async def _find_author(*, url: str, parsed_url: SplitResult) -> str:
     try:
         html = await get_html(url)
     except Exception:
+        _L.exception("failed to fetch dlsite url=%s", url)
         return ""
 
     return parse(html)

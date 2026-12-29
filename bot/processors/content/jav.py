@@ -5,7 +5,8 @@ from wcpan.jav import generate_products
 from wcpan.jav.types import Product
 
 from bot.context import Context
-from bot.lib.keyboard import make_av_keyboard, make_link_preview
+from bot.lib.answer import make_av_answer
+from bot.lib.keyboard import make_av_keyboard
 from bot.types.answer import Answer, Solver
 
 
@@ -32,20 +33,12 @@ async def _solve(unknown_text: str, /, *, dvd_origin: str) -> Answer | None:
 
 
 def default_answer(product: Product, *, dvd_origin: str) -> Answer:
-    return Answer(
-        text=product.id,
-        link_preview=make_link_preview(product.url),
-        keyboard=make_av_keyboard(product.id, dvd_origin=dvd_origin),
-    )
+    return make_av_answer(product.id, url=product.url, dvd_origin=dvd_origin)
 
 
 def tokyohot_answer(product: Product, *, dvd_origin: str) -> Answer:
     url = product.url + "?lang=ja"
-    return Answer(
-        text=product.id,
-        link_preview=make_link_preview(url),
-        keyboard=make_av_keyboard(product.id, dvd_origin=dvd_origin),
-    )
+    return make_av_answer(product.id, url=url, dvd_origin=dvd_origin)
 
 
 def fc2_answer(id_: str, *, dvd_origin: str) -> Answer:

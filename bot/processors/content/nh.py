@@ -3,8 +3,8 @@ from functools import partial
 from logging import getLogger
 
 from bot.context import Context
+from bot.lib.answer import make_book_answer
 from bot.lib.fetch.curl import get_html
-from bot.lib.keyboard import make_book_keyboard, make_link_preview
 from bot.types.answer import Answer, Solver
 
 
@@ -23,15 +23,15 @@ async def _solve(unknown_text: str, /, *, dvd_origin: str) -> Answer | None:
         return None
 
     url = f"https://nhentai.net/g/{stripped}/"
+    return await solve_gallery(url, dvd_origin=dvd_origin)
+
+
+async def solve_gallery(url: str, /, *, dvd_origin: str) -> Answer | None:
     author = await _fetch_author(url)
     if not author:
         return None
 
-    return Answer(
-        text=author,
-        link_preview=make_link_preview(url),
-        keyboard=make_book_keyboard(author, dvd_origin=dvd_origin),
-    )
+    return make_book_answer(author, url=url, dvd_origin=dvd_origin)
 
 
 async def _fetch_author(url: str, /) -> str:
