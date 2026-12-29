@@ -36,7 +36,7 @@ async def _solve(unknown_text: str, /, *, dvd_origin: str) -> Answer | None:
 
 async def _fetch_author(url: str, /) -> str:
     try:
-        html = await get_html(url)
+        html = await get_html(url, cookies={"age_verified": "1"})
     except Exception:
         _L.exception("failed to fetch nhentai url=%s", url)
         return ""

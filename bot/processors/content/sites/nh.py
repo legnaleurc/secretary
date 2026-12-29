@@ -39,7 +39,7 @@ async def _find_author(*, url: str, parsed_url: SplitResult) -> str:
         return ""
 
     try:
-        html = await get_html(url)
+        html = await get_html(url, cookies={"age_verified": "1"})
     except Exception:
         _L.exception("Failed to fetch HTML for URL: %s", url)
         return ""
